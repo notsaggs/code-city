@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Your GitHub as a city</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Type your GitHub name and see your code as a 3D city. Every file is a building. Fly over it, drive through it or walk its streets.">
+<meta property="og:title" content="Your GitHub as a city">
+<meta property="og:description" content="Every file is a building and every folder a district. Fly over it, drive through it or walk its streets.">
+<meta name="twitter:card" content="summary_large_image">
+<!--site-->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
+<!--build:style.css-->
+</head>
+<body>
+<canvas id="map" tabindex="0" role="application" aria-label="3D city. Drag it or use the arrow keys to turn it, plus and minus to zoom. Click a building to see its file."></canvas>
+<div id="districts" aria-hidden="true"></div>
+
+<main id="gate">
+  <form id="ask" class="sign" novalidate>
+    <button id="back" type="button" hidden>Back to the city</button>
+    <h1>Your GitHub as a city</h1>
+    <p>Every file is a building and every folder a district. Fly over it, drive through it or walk its streets.</p>
+    <div id="box">
+      <label for="who">Your GitHub name, or a repository</label>
+      <div class="plate"><span aria-hidden="true">github.com/</span><input id="who" type="text" placeholder="your-name" autocapitalize="none" autocorrect="off" autocomplete="off" spellcheck="false" enterkeyhint="go" aria-describedby="say"><button id="build">Build my city</button></div>
+    </div>
+    <p id="say" role="status"></p>
+    <div id="visits"><span>Or visit</span><span id="samples"></span><span class="open">Open a folder<input id="folder" type="file" webkitdirectory multiple aria-label="Open a folder of your computer. Only names and sizes are read, and nothing is uploaded."></span></div>
+  </form>
+</main>
+
+<header id="town">
+  <div class="sign"><h1 id="title" tabindex="-1"></h1><p id="summary"></p><button id="landmark" type="button"></button></div>
+  <button id="yours" type="button">Build yours</button>
+</header>
+<aside id="card" role="dialog" aria-label="File" tabindex="-1" hidden></aside>
+<p id="notice" role="status" hidden></p>
+
+<footer id="bar">
+  <div id="key" hidden><b id="keyName"></b><span id="keyColors"></span><button id="keyOff" type="button">Back to languages</button></div>
+  <div id="history">
+    <button id="play" type="button">Play</button>
+    <input id="time" type="range" min="0" max="160" step="0.25" value="160" aria-label="Point in the project’s history">
+    <output id="date" for="time"></output>
+  </div>
+  <div id="go" role="group" aria-label="Go into the city">
+    <button type="button" data-ride="plane">Fly</button><button type="button" data-ride="car">Drive</button><button type="button" data-ride="walk">Walk</button><button type="button" data-ride="bhop" title="Bunnyhop">Bhop</button>
+  </div>
+  <div class="drop">
+    <button type="button" id="toShare" data-panel="share" aria-expanded="false" aria-controls="p-share">Share</button>
+    <section class="panel" id="p-share" aria-label="Share" hidden>
+      <div id="link">
+        <button id="copy" type="button">Copy the link to this city</button>
+        <div class="two"><a class="button" id="toX" target="_blank" rel="noopener">Post on X</a><a class="button" id="toLinkedIn" target="_blank" rel="noopener">LinkedIn</a></div>
+      </div>
+      <fieldset><legend>Video, up to 24 seconds</legend>
+        <label><input type="radio" name="shape" value="wide" checked> Wide, for X and LinkedIn</label><label><input type="radio" name="shape" value="square"> Square</label><label><input type="radio" name="shape" value="tall"> Tall, for phones</label>
+      </fieldset>
+      <button id="video" type="button">Make the video</button>
+      <p class="label">Pictures</p>
+      <div class="two"><button id="postcard" type="button">Save postcard</button><button id="poster" type="button">Save A3 poster</button></div>
+      <p id="noSave" hidden>Saving files isn’t available here.</p>
+    </section>
+  </div>
+  <div class="drop">
+    <button type="button" id="toMore" data-panel="more" aria-expanded="false" aria-controls="p-more">More</button>
+    <section class="panel" id="p-more" aria-label="More" hidden>
+      <label for="search">Find a file</label>
+      <input id="search" type="search" placeholder="app.js" autocomplete="off" autocapitalize="none" spellcheck="false">
+      <div id="found"></div>
+      <label for="mode">Color the buildings by</label>
+      <select id="mode"><option value="language">Language</option><option value="changed">Last change</option><option value="born">Year they were built</option><option value="edits">Number of changes</option></select>
+      <div id="legend" role="group" aria-label="Highlight a group"></div>
+      <label for="hour">Time of day <output id="clock" for="hour"></output></label>
+      <input id="hour" type="range" min="0" max="24" step="0.1" value="10">
+      <p class="credit">Karambit model by <a href="https://sketchfab.com/3d-models/karambit-dfd7606f189a413681305a39b8841ce8" target="_blank" rel="noopener">Diamonddogkz</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, repainted.</p>
+    </section>
+  </div>
+</footer>
+
+<div id="ride" hidden>
+  <canvas id="mini" width="300" height="300" aria-hidden="true"></canvas>
+  <div id="stick" aria-hidden="true"><i></i></div>
+  <button id="action" type="button"></button>
+  <button id="trick" type="button">Trick</button>
+  <div id="cross" aria-hidden="true" hidden></div>
+  <p id="speed" aria-hidden="true" hidden><b></b><span></span></p>
+  <div id="rideBar">
+    <p id="keys"></p>
+    <div role="group" aria-label="How to move"><button type="button" data-ride="plane">Fly</button><button type="button" data-ride="car">Drive</button><button type="button" data-ride="walk">Walk</button><button type="button" data-ride="bhop" title="Bunnyhop">Bhop</button></div>
+    <button id="leave" type="button">Leave</button>
+  </div>
+</div>
+<dialog id="studio" aria-label="Making the video"><canvas id="screen"></canvas><div><b id="progress"></b><button id="cancel" type="button">Cancel</button></div><p id="told" class="unseen" role="status"></p></dialog>
+
+<script id="projects" type="application/json"><!--build:projects.json--></script>
+<script id="karambit" type="application/json"><!--build:karambit.json--></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/objects/Reflector.js"></script>
+<!--build:files.js-->
+<!--build:github.js-->
+<!--build:layout.js-->
+<!--build:kit.js-->
+<!--build:scene.js-->
+<!--build:mouse.js-->
+<!--build:bhop.js-->
+<!--build:knife.js-->
+<!--build:ride.js-->
+<!--build:movie.js-->
+<!--build:app.js-->
+</body>
+</html>

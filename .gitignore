@@ -1,0 +1,7 @@
+node_modules/
+.DS_Store
+# made by cli.js
+/city.html
+# launch texts and videos, too large for here
+/posts/
+/examples/

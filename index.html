@@ -2030,7 +2030,7 @@ const City = (() => {
   };
   const districtAt = (x, z) => districts.find(l => x > l.x && x < l.x + l.w && z > l.z && z < l.z + l.d)?.path || "";
 
-  // Gulls: some flocks circle over the city and the beach, and one keeps the plane company
+  // Gulls: alone or in small groups, each group on a round of its own that touches no building
   const wing = (() => {
     const g = new THREE.BufferGeometry(), V = [[0, 0, .2], [0, 0, -.17], [.48, .15, .25], [.5, .13, -.12], [1.08, 0, -.2]], T = [0, 2, 3, 0, 3, 1, 2, 4, 3], grey = [1, 1, .86, .74, .12];
     g.setAttribute("position", new THREE.Float32BufferAttribute(T.flatMap(i => V[i]), 3));
@@ -2038,48 +2038,39 @@ const City = (() => {
     g.computeVertexNormals();
     return g;
   })();
-  let lead = null;
   function gulls(rnd) {
-    const flocks = [{ n: 9, escort: true }, ...Array.from({ length: 6 }, (_, i) => ({ n: 6 + i % 3 * 2, r: side * (i % 2 ? .24 + rnd() * .16 : .5 + rnd() * .1), y: i % 2 ? tallest * (.55 + rnd() * .3) + 4 : 5 + rnd() * 5, start: i / 6 * 6.28 + rnd(), way: i % 3 ? 1 : -1 }))];
-    const birds = flocks.flatMap((f, k) => Array.from({ length: f.n }, (_, i) => ({ f, i, rank: Math.ceil(i / 2), hand: i % 2 ? 1 : -1, wide: 1.2 + rnd() * 3.4, a: rnd() * 6.28, up: (rnd() - .5) * 2.6, beat: 8 + rnd() * 2.5, id: k * 10 + i, size: .9 + rnd() * .25 })));
+    const TURN = Math.PI * 2, inside = (x, y, z) => { for (const i of cells.get(Math.floor(x / 4) + "," + Math.floor(z / 4)) || []) { const b = buildings[i]; if (!b.park && y < b.y + b.h + 1.2 && Math.abs(x - b.x) < b.w / 2 + 1.6 && Math.abs(z - b.z) < b.d / 2 + 1.6) return true; } return false; };
+    const place = (f, a, out) => { const r = f.r * (1 + .32 * Math.sin(2 * a + f.p) + .16 * Math.sin(3 * a + f.q)); return out.set(f.x + Math.cos(a) * r, f.y + Math.sin(a * 2 + f.q) * f.wave, f.z + Math.sin(a) * r); };
+    const flocks = Array.from({ length: Math.round(clamp(side / 11, 5, 14)) }, (_, i) => {
+      let f;
+      for (let tries = 0; tries < 60; tries++) {
+        f = { n: i % 2 ? 1 : 2 + Math.floor(rnd() * 3), x: (rnd() - .5) * side * 1.05, z: (rnd() - .5) * side * 1.05, r: 6 + rnd() * side * .22, y: 4 + rnd() * (tallest * .75 + tries * .1), wave: .5 + rnd() * 1.6, p: rnd() * TURN, q: rnd() * TURN, start: rnd() * TURN, pace: (rnd() < .5 ? -1 : 1) * (2 + rnd() * 1.4) };
+        let free = true;
+        for (let a = 0; a < 90 && free; a++) { place(f, a / 90 * TURN, P); free = !inside(P.x, P.y, P.z); }
+        if (free) return f;
+      }
+      return { ...f, y: tallest + 3 };
+    });
+    const birds = flocks.flatMap(f => Array.from({ length: f.n }, (_, i) => ({ f, late: i * (.5 + rnd() * .9), aside: i ? (rnd() - .5) * 2.4 : 0, up: i ? (rnd() - .5) * 1.2 : 0, a: rnd() * TURN, beat: 8 + rnd() * 2.5, size: .9 + rnd() * .25 })));
     const paint = { flatShading: true, emissive: "#ffffff", emissiveIntensity: .12 };
     const bodies = loose(ball, plain("#fbfbf8", paint), birds, null, false), wings = loose(wing, plain("#ffffff", { ...paint, side: THREE.DoubleSide, vertexColors: true }), birds.concat(birds), null, false);
-    const E = new THREE.Euler(0, 0, 0, "YXZ"), B = new THREE.Matrix4(), W = new THREE.Matrix4(), at3 = new THREE.Vector3(), next = new THREE.Vector3();
-    const team = { turn: 0, tight: 0, last: 0, led: null };
-    // they circle around a point that circles around the city
-    const circling = (b, t, out) => {
-      const f = b.f, a = f.start + f.way * t * 2.6 / f.r, c = b.a + f.way * t * 2.9 / b.wide;
-      return out.set(Math.cos(a) * f.r + Math.cos(c) * b.wide, f.y + b.up + Math.sin(t * .35 + b.a) * .8, Math.sin(a) * f.r + Math.sin(c) * b.wide);
-    };
+    const E = new THREE.Euler(0, 0, 0, "YXZ"), B = new THREE.Matrix4(), W = new THREE.Matrix4(), here = new THREE.Vector3(), next = new THREE.Vector3();
     moving.push(sec => {
-      const dt = clamp(sec - team.last, 0, .1), night = uLight.value;
-      team.last = sec;
-      if (lead) {
-        if (team.led !== lead) { team.led = lead; team.turn = lead.turn; team.tight = 0; }
-        team.turn += Math.atan2(Math.sin(lead.turn - team.turn), Math.cos(lead.turn - team.turn)) * (1 - Math.exp(-3.2 * dt));
-      } else team.led = null;
-      let hit = false;
+      const awake = 1 - uLight.value; // at night they sleep
+      bodies.visible = wings.visible = awake > .01;
+      if (!bodies.visible) return;
       birds.forEach((b, i) => {
-        let turn, pitch = 0, roll = 0, show = 1;
-        if (b.f.escort) {
-          if (!lead) { bodies.setMatrixAt(i, M.makeScale(0, 0, 0)); wings.setMatrixAt(i, M); wings.setMatrixAt(i + birds.length, M); return; }
-          const open = 1 - team.tight, aside = (1.75 + Math.sin(sec * .37) * .4 + b.rank * .62 * (b.hand > 0 ? 1 : .55)) * b.hand * (.12 + .88 * open) + Math.sin(sec * .9 + b.a) * .18, ahead = 3.1 + Math.sin(sec * .29 + 1) * .9 - b.rank * .95 + Math.sin(sec * .7 + b.a) * .22;
-          turn = team.turn; const s = Math.sin(turn), c = Math.cos(turn);
-          at3.set(lead.x + s * ahead + c * aside, lead.y + .55 + b.up * .3 + Math.sin(sec * 1.1 + b.a) * .14 + team.tight * .8 + Math.sin(lead.pitch || 0) * ahead, lead.z + c * ahead - s * aside);
-          pitch = (lead.pitch || 0) * .7; roll = (lead.roll || 0) * .5;
-          if (solid(at3.x, at3.y, at3.z, .5) >= 0) hit = true;
-        } else {
-          circling(b, sec, at3); circling(b, sec + .12, next);
-          turn = Math.atan2(next.x - at3.x, next.z - at3.z); pitch = (next.y - at3.y) * .8; roll = -b.f.way * .32; show = 1 - night; // at night only the ones that follow the plane fly
-        }
-        const far = at3.distanceTo(camera.position), k = Math.max(b.f.escort ? .36 : .28, Math.min(.95, far * 6.5 / Math.max(1, eye.scale))) * b.size * show; // from far away they are a little bigger, or nobody would see them
-        const work = clamp(.5 + 1.2 * Math.sin(sec * .55 + b.id * 1.3)), flap = .1 + Math.sin(sec * b.beat + b.a) * (.08 + .62 * work);
-        E.set(-pitch, turn, roll); Q.setFromEuler(E);
-        B.compose(at3, Q, S.set(k, k, k));
+        const { f } = b, pace = f.pace / f.r, a = f.start + pace * sec - b.late / f.r * Math.sign(f.pace), drift = b.aside + Math.sin(sec * .31 + b.a) * .35;
+        place(f, a, here); place(f, a + pace * .3, next);
+        const dx = next.x - here.x, dz = next.z - here.z, turn = Math.atan2(dx, dz), climb = Math.atan2(next.y - here.y, Math.hypot(dx, dz));
+        here.x += Math.cos(turn) * drift; here.z -= Math.sin(turn) * drift; here.y += b.up + Math.sin(sec * .43 + b.a) * .25;
+        const far = here.distanceTo(camera.position), k = clamp(far * 4 / Math.max(1, eye.scale), .2, .6) * b.size * awake; // from far away they are a little bigger, or nobody would see them
+        const flap = .1 + Math.sin(sec * b.beat + b.a) * (.06 + .64 * clamp(.4 + 1.3 * Math.sin(sec * .5 + b.a * 3))); // they beat their wings for a while and then glide
+        E.set(-climb, turn, -Math.sign(f.pace) * .22); Q.setFromEuler(E);
+        B.compose(here, Q, S.set(k, k, k));
         bodies.setMatrixAt(i, W.makeScale(.24, .22, .92).premultiply(B));
         for (const hand of [0, 1]) { W.makeRotationZ(hand ? -flap : flap); if (hand) W.multiply(M.makeScale(-1, 1, 1)); wings.setMatrixAt(i + hand * birds.length, W.premultiply(B)); }
       });
-      team.tight += ((hit ? 1 : 0) - team.tight) * (1 - Math.exp(-(hit ? 9 : .8) * dt));
       bodies.instanceMatrix.needsUpdate = wings.instanceMatrix.needsUpdate = true;
     });
   }
@@ -2358,7 +2349,7 @@ const City = (() => {
     canvas, renderer, scene, camera, post, size, render, prepare, frame, pick, setTime, setHour, paint, aim, ground, solid, around, districtAt, lettering, walk, small, box, ball, round, plain, kit,
     /** Trunks, posts and parked cars around a point: { x, z, r, born, gone, top: height of the roof, only for cars } */
     posts: (x, z) => { const out = [], a = Math.floor(x / 2), b = Math.floor(z / 2); for (let i = a - 1; i <= a + 1; i++) for (let j = b - 1; j <= b + 1; j++) for (const p of posts.get(i + "," + j) || []) if (time >= p.born && time < p.gone) out.push(p); return out; },
-    get cars() { return cars; }, get trees() { return trees; }, set walker(p) { walker = p; }, /** Whoever the gulls fly with: { x, y, z, turn } */ set lead(p) { lead = p; }, set apart(d) { apart = d; },
+    get cars() { return cars; }, get trees() { return trees; }, set walker(p) { walker = p; }, set apart(d) { apart = d; },
     load(files, name, historyDays) { days = historyDays || 1; load(files, name); },
     holdMirror(on, size) { mirrorHeld = on; if (size) water.getRenderTarget().setSize(size, size); },
     /** by(building) returns [group name, colour] */
@@ -3063,7 +3054,7 @@ const Ride = (() => {
       if (which === "bhop") beginHop();
     }
     view.from.copy(camera.position); view.quat.copy(camera.quaternion); view.fov = camera.fov; entering = 1; view.free = 9; last = 0;
-    City.walker = which === "plane" ? null : me; City.lead = which === "plane" ? me : null;
+    City.walker = which === "plane" ? null : me;
     City.aim(Math.round(me.x), Math.round(me.z), kind.sight);
     City.post.lens = 0;
     follow(.016, true);
@@ -3071,7 +3062,7 @@ const Ride = (() => {
   function stop() {
     if (!mode) return;
     endTrick(); clearSmoke(); Knife.stop();
-    mode = null; City.walker = City.lead = null; headlight.intensity = 0; keys.clear(); Object.assign(stick, { x: 0, y: 0, action: false });
+    mode = null; City.walker = null; headlight.intensity = 0; keys.clear(); Object.assign(stick, { x: 0, y: 0, action: false });
     Object.values(actorOf).forEach(a => { a.group.visible = false; });
     puffs.forEach(p => { p.visible = false; });
     [...doors.keys()].forEach(dropDoor);
@@ -3117,7 +3108,7 @@ const Ride = (() => {
       stop(); endTrick(); clearSmoke();
       mode = which; kind = KINDS[which]; crash = entering = 0; view.free = 9; view.turn = at.turn;
       Object.values(actorOf).forEach(a => { a.group.visible = a === actorOf[which]; });
-      City.walker = which === "plane" ? null : me; City.lead = which === "plane" ? me : null; City.post.lens = 0;
+      City.walker = which === "plane" ? null : me; City.post.lens = 0;
       camera.up.set(0, 1, 0); camera.fov = kind.fov + (camera.aspect < 1 ? 12 : 0);
     }
     Object.assign(me, { aside: 0, fall: 0, pitch: 0, roll: 0, step: 0 }, at);
@@ -3317,7 +3308,7 @@ const Sound = (() => {
     if (mode === "plane") engine.set({ speed: me.speed, climb: me.pitch, roll: me.roll, trick: !!trick.kind, level: broken ? 0 : .8 }); else engine?.set({ speed: me.speed });
     const edge = clamp(1 - (City.side / 2 - Math.max(Math.abs(me.x), Math.abs(me.z))) / 14, 0, 1), up = clamp(me.y / Math.max(12, City.tallest), 0, 1), t = ctx.currentTime, night = City.light > .4;
     sky.set({ wind: .16 + up * .5, sea: edge * (1 - up * .6), street: (1 - edge) * (1 - up) * .8 });
-    if (t > call) { if (call && !night) gull(ctx, out, t, { pan: Math.random() * 1.6 - .8, level: (.2 + .5 * Math.max(edge, up)) * (.6 + Math.random() * .4), calls: 2 + Math.floor(Math.random() * 4), high: .9 + Math.random() * .25 }); call = t + (call ? 3 + Math.random() * 7 : 1.5); }
+    if (t > call) { if (call && !night) gull(ctx, out, t, { pan: Math.random() * 1.6 - .8, level: (.1 + .25 * Math.max(edge, up)) * (.6 + Math.random() * .4), calls: 1 + Math.floor(Math.random() * 3), high: .9 + Math.random() * .25 }); call = t + 12 + Math.random() * 22; }
     if (t > song) { if (me.y < 3) chirp(ctx, out, t, { pan: Math.random() * 1.8 - .9, level: .5 + Math.random() * .5, night, tune: ++count }); song = t + (night ? .5 : .9) + Math.random() * 2.2; }
   }
   document.addEventListener("visibilitychange", () => { if (ctx) document.hidden ? ctx.suspend() : ctx.resume(); });

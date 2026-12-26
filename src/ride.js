@@ -413,7 +413,7 @@ const Ride = (() => {
       if (which === "bhop") beginHop();
     }
     view.from.copy(camera.position); view.quat.copy(camera.quaternion); view.fov = camera.fov; entering = 1; view.free = 9; last = 0;
-    City.walker = which === "plane" ? null : me; City.lead = which === "plane" ? me : null;
+    City.walker = which === "plane" ? null : me;
     City.aim(Math.round(me.x), Math.round(me.z), kind.sight);
     City.post.lens = 0;
     follow(.016, true);
@@ -421,7 +421,7 @@ const Ride = (() => {
   function stop() {
     if (!mode) return;
     endTrick(); clearSmoke(); Knife.stop();
-    mode = null; City.walker = City.lead = null; headlight.intensity = 0; keys.clear(); Object.assign(stick, { x: 0, y: 0, action: false });
+    mode = null; City.walker = null; headlight.intensity = 0; keys.clear(); Object.assign(stick, { x: 0, y: 0, action: false });
     Object.values(actorOf).forEach(a => { a.group.visible = false; });
     puffs.forEach(p => { p.visible = false; });
     [...doors.keys()].forEach(dropDoor);
@@ -467,7 +467,7 @@ const Ride = (() => {
       stop(); endTrick(); clearSmoke();
       mode = which; kind = KINDS[which]; crash = entering = 0; view.free = 9; view.turn = at.turn;
       Object.values(actorOf).forEach(a => { a.group.visible = a === actorOf[which]; });
-      City.walker = which === "plane" ? null : me; City.lead = which === "plane" ? me : null; City.post.lens = 0;
+      City.walker = which === "plane" ? null : me; City.post.lens = 0;
       camera.up.set(0, 1, 0); camera.fov = kind.fov + (camera.aspect < 1 ? 12 : 0);
     }
     Object.assign(me, { aside: 0, fall: 0, pitch: 0, roll: 0, step: 0 }, at);

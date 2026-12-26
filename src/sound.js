@@ -125,7 +125,7 @@ const Sound = (() => {
     if (mode === "plane") engine.set({ speed: me.speed, climb: me.pitch, roll: me.roll, trick: !!trick.kind, level: broken ? 0 : .8 }); else engine?.set({ speed: me.speed });
     const edge = clamp(1 - (City.side / 2 - Math.max(Math.abs(me.x), Math.abs(me.z))) / 14, 0, 1), up = clamp(me.y / Math.max(12, City.tallest), 0, 1), t = ctx.currentTime, night = City.light > .4;
     sky.set({ wind: .16 + up * .5, sea: edge * (1 - up * .6), street: (1 - edge) * (1 - up) * .8 });
-    if (t > call) { if (call && !night) gull(ctx, out, t, { pan: Math.random() * 1.6 - .8, level: (.2 + .5 * Math.max(edge, up)) * (.6 + Math.random() * .4), calls: 2 + Math.floor(Math.random() * 4), high: .9 + Math.random() * .25 }); call = t + (call ? 3 + Math.random() * 7 : 1.5); }
+    if (t > call) { if (call && !night) gull(ctx, out, t, { pan: Math.random() * 1.6 - .8, level: (.1 + .25 * Math.max(edge, up)) * (.6 + Math.random() * .4), calls: 1 + Math.floor(Math.random() * 3), high: .9 + Math.random() * .25 }); call = t + 12 + Math.random() * 22; }
     if (t > song) { if (me.y < 3) chirp(ctx, out, t, { pan: Math.random() * 1.8 - .9, level: .5 + Math.random() * .5, night, tune: ++count }); song = t + (night ? .5 : .9) + Math.random() * 2.2; }
   }
   document.addEventListener("visibilitychange", () => { if (ctx) document.hidden ? ctx.suspend() : ctx.resume(); });

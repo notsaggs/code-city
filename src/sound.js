@@ -27,23 +27,23 @@ const Sound = (() => {
     const stop = (master, t = ctx.currentTime) => { master.gain.setTargetAtTime(silence, t, .12); all.forEach(n => n.stop(t + .9)); setTimeout(() => master.disconnect(), 1200); };
     return { gain, filter, loop, wave, cylinders, bite, stop };
   }
-  /** The engine, the propeller and the wind of a small plane. Works in any audio context, also in one that is not in real time. */
+  /** A small plane, heard from far enough to be pleasant: a low purr, the air that the propeller moves, and the wind. Works in any audio context, also in one that is not in real time. */
   function plane(ctx, out) {
-    const { gain, filter, loop, wave, cylinders, bite, stop } = parts(ctx), master = gain(0, out);
-    const muffler = filter("lowpass", 900, .8, gain(.5, master)), four = cylinders([[1, .62], [.5, .5], [.25, .22]], bite(muffler));
-    // the blades cut the air: noise that comes and goes with every one of them
-    const chop = gain(.35, master), blades = wave("sawtooth", 78, gain(.3, chop.gain));
-    loop(filter("bandpass", 620, .7, chop));
-    const wind = gain(0, master), whistle = filter("bandpass", 900, .6, wind); loop(whistle);
+    const { gain, filter, loop, wave, stop } = parts(ctx), master = gain(0, out), purr = gain(0, master), dull = filter("lowpass", 240, .3, purr);
+    // round waves, a little out of tune with each other, that slowly come and go
+    const tones = [[1, "triangle", .5, -4], [1, "triangle", .4, 5], [.5, "sine", .55, 0], [2, "sine", .1, 3]].map(([more, type, v, cents]) => { const o = wave(type, 62 * more, gain(v, dull)); o.detune.value = cents; return { o, more }; });
+    wave("sine", .21, gain(.12, purr.gain));
+    const air = gain(.5, purr), beat = wave("sine", 15.5, gain(.16, air.gain)); loop(filter("lowpass", 300, .4, air), .7);
+    const wind = gain(0, master), rush = filter("lowpass", 500, .3, wind); loop(rush, .9);
     return {
       /** speed in units a second (11 is cruising), climb and roll in radians, trick true while it does one, level from 0 to 1 */
-      set({ speed = 11, climb = 0, roll = 0, trick = false, level = 1 }, t = ctx.currentTime, soft = .12) {
-        const push = clamp((speed - 11) / 10, 0, 1), f = 78 * (1 + push * .3 - climb * .16 + (trick ? .1 : 0)), to = (p, v, k = 1) => p.setTargetAtTime(v, t, soft * k);
-        four.forEach(c => to(c.o.frequency, f * c.more, 1.6)); to(blades.frequency, f, 1.6);
-        to(muffler.frequency, 800 + push * 800 + Math.max(0, climb) * 500 + (trick ? 300 : 0));
-        const rush = .14 + push * .24 + Math.abs(roll) * .14 + Math.max(0, -climb) * .34 + (trick ? .3 : 0);
-        to(wind.gain, rush, 2); to(whistle.frequency, 700 + rush * 1900, 2);
-        to(master.gain, Math.max(silence, level));
+      set({ speed = 11, climb = 0, roll = 0, trick = false, level = 1 }, t = ctx.currentTime, soft = .25) {
+        const push = clamp((speed - 11) / 10, 0, 1), work = clamp(push * .7 + Math.max(0, climb) * .7, 0, 1), f = 62 * (1 + push * .2 - climb * .08), to = (p, v, k = 1) => p.setTargetAtTime(v, t, soft * k);
+        tones.forEach(c => to(c.o.frequency, f * c.more, 2)); to(beat.frequency, f / 4, 2);
+        to(dull.frequency, 240 + work * 190, 2); to(purr.gain, .3 + work * .13, 2); // it only speaks up when it has to work
+        const fast = .1 + push * .16 + Math.abs(roll) * .1 + Math.max(0, -climb) * .22 + (trick ? .2 : 0);
+        to(wind.gain, fast, 2); to(rush.frequency, 420 + fast * 1100, 2);
+        to(master.gain, Math.max(silence, level), .5);
       },
       stop: t => stop(master, t)
     };
@@ -54,7 +54,7 @@ const Sound = (() => {
     return {
       set({ speed = 0 }, t = ctx.currentTime, soft = .1) {
         const v = Math.abs(speed), gear = v < 3 ? v / 3 : v < 6.5 ? .35 + (v - 3) / 3.5 * .65 : .45 + (v - 6.5) / 5 * .5, to = (p, x) => p.setTargetAtTime(x, t, soft);
-        four.forEach(c => to(c.o.frequency, (34 + gear * 58) * c.more)); to(muffler.frequency, 260 + gear * 620); to(tyres.gain, Math.min(.3, v * .035)); to(master.gain, .42 + gear * .38);
+        four.forEach(c => to(c.o.frequency, (34 + gear * 58) * c.more)); to(muffler.frequency, 260 + gear * 620); to(tyres.gain, Math.min(.3, v * .035)); to(master.gain, .2 + gear * .2);
       },
       stop: t => stop(master, t)
     };

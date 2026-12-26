@@ -7,7 +7,7 @@ const weight = b => b < 1024 ? b + " bytes" : b < 1048576 ? (b / 1024).toLocaleS
 const baseName = p => p.split("/").pop();
 
 /* ---------- projects ---------- */
-const projects = JSON.parse($("projects").textContent);
+const projects = [JSON.parse($("linux").textContent), ...JSON.parse($("projects").textContent)];
 let project = null, current = null, playing = false, time = 160, trip = null, dayGoes = false;
 
 // Projects without a history grow from the center outwards
@@ -19,14 +19,16 @@ function invent(files) {
 }
 function open(p, intro) {
   const has = !!p.end, exact = has && !p.near, day = 86400, days = has ? Math.max(1, (p.end - p.start) / day) : 1;
-  let files = p.files.map(([path, size, born, last, changes, steps]) => ({ path, size, born, last, changes, steps }));
+  // Linux has too many files for one city: there every building is a folder, and its parts have the colors that languages have in the others
+  const thing = p.areas ? "folder" : "file", areaOf = path => p.areas.find(a => a[2].split(" ").some(d => path === d || path.startsWith(d + "/"))) || ["Other", "#c9c2b4"];
+  let files = p.files.map(([path, size, born, last, changes, steps]) => ({ path, size: p.scale ? Math.max(200, Math.round(size / p.scale)) : size, real: size, born, last, changes, steps, ...(p.areas ? { language: areaOf(path).slice(0, 2) } : {}) }));
   if (has) files.steps = p.steps; else files = invent(files);
-  const year = has ? new Date(p.start * 1000).getUTCFullYear() : 0, all = p.total ? `${count(files.length)} of ${some(p.total, "file")}` : some(files.length, "file"); // the largest ones, when they don't all fit
+  const year = has ? new Date(p.start * 1000).getUTCFullYear() : 0, all = p.inside ? `${some(p.inside, "file")} in ${some(files.length, "folder")}` : p.total ? `${count(files.length)} of ${some(p.total, "file")}` : some(files.length, "file"); // the largest ones, when they don't all fit
   project = {
-    ...p, files, has, exact, days, year, all,
-    dateAt: t => has ? new Date((p.start + (p.end - p.start) * t / p.steps) * 1000).toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" }) : "",
+    ...p, files, has, exact, days, year, all, thing,
+    dateAt: t => has ? new Date((p.start + (p.end - p.start) * Math.max(0, t) / p.steps) * 1000).toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" }) : "",
     line: p.person ? `${all} in ${p.repos === 1 ? "one repository" : p.repos + " repositories"} since ${year}`
-      : has ? `${all} and ${some(p.commits, "commit")} ${p.people ? `by ${some(p.people, "contributor")} ` : ""}since ${year}`
+      : has ? `${p.inside ? some(p.inside, "file") : all} and ${some(p.commits, "commit")} ${p.people ? `by ${some(p.people, "contributor")} ` : ""}since ${year}`
       : `${all}, ${weight(files.reduce((a, f) => a + f.size, 0))}`,
     key: p.person || p.repo || ""
   };
@@ -63,8 +65,8 @@ function seek(t) {
   City.setTime(time);
   $("time").value = time;
   const built = City.buildings.filter(b => b.k > 0).length;
-  $("date").value = project.dateAt(time) || some(built, "file");
-  $("time").setAttribute("aria-valuetext", [project.dateAt(time), some(built, "file")].filter(Boolean).join(", "));
+  $("date").value = project.dateAt(time) || some(built, project.thing);
+  $("time").setAttribute("aria-valuetext", [project.dateAt(time), some(built, project.thing)].filter(Boolean).join(", "));
 }
 function setPlaying(on) { playing = on; $("play").textContent = on ? "Pause" : "Play"; }
 $("play").onclick = () => { if (!playing && time >= project.files.steps) seek(0); setPlaying(!playing); };
@@ -77,7 +79,7 @@ const MODES = {
   changed: () => b => { const d = project.days - b.last, i = d < 92 ? 0 : d < 366 ? 1 : d < 1096 ? 2 : 3; return [["Last 3 months", "Last year", "1 to 3 years ago", "Over 3 years ago"][i], HEAT[i]]; },
   born: () => {
     const y0 = new Date(project.start * 1000).getUTCFullYear(), y1 = new Date(project.end * 1000).getUTCFullYear(), span = Math.max(1, Math.ceil((y1 - y0 + 1) / 4));
-    return b => { const y = new Date((project.start + b.born / project.files.steps * (project.end - project.start)) * 1000).getUTCFullYear(), i = Math.min(3, Math.floor((y - y0) / span)), a = y0 + i * span, z = i === 3 ? y1 : Math.min(y1, a + span - 1); return [a === z ? `${a}` : `${a} to ${z}`, HEAT[3 - i]]; };
+    return b => { const y = new Date((project.start + Math.max(0, b.born) / project.files.steps * (project.end - project.start)) * 1000).getUTCFullYear(), i = Math.min(3, Math.floor((y - y0) / span)), a = y0 + i * span, z = i === 3 ? y1 : Math.min(y1, a + span - 1); return [a === z ? `${a}` : `${a} to ${z}`, HEAT[3 - i]]; };
   },
   edits: () => b => { const i = b.changes > 50 ? 0 : b.changes > 10 ? 1 : b.changes > 2 ? 2 : 3; return [["Over 50 changes", "11 to 50", "3 to 10", "1 or 2"][i], HEAT[i]]; }
 };
@@ -151,18 +153,18 @@ function showCard(b, chosen) {
   shownCard = b;
   const out = [el("b", baseName(b.path)), el("small", b.path.includes("/") ? "in " + b.path.slice(0, b.path.lastIndexOf("/")) : "in the root folder")];
   const towers = City.buildings.filter(x => !x.park), rank = towers.filter(x => x.h > b.h).length + 1, same = towers.filter(x => x.h === b.h).length, folder = b.path.split("/")[0], what = b.language[0];
-  out.push(el("small", `${weight(b.size)}${what === "Other" ? "" : " of " + ({ Docs: "documentation", Data: "data", Styles: "styles", Config: "settings" }[what] || what)}. ${b.park ? "Documents are parks." : towers.length < 2 ? "" : rank === 1 ? `${same > 1 ? `One of the ${same} tallest` : "The tallest"} of ${count(towers.length)} buildings.` : `Number ${count(rank)} of ${count(towers.length)} by height.`}`));
+  out.push(el("small", `${weight(b.real)}${what === "Other" ? "" : project.areas ? ", " + what.toLowerCase() : " of " + ({ Docs: "documentation", Data: "data", Styles: "styles", Config: "settings" }[what] || what)}. ${b.park ? "Documents are parks." : towers.length < 2 ? "" : rank === 1 ? `${same > 1 ? `One of the ${same} tallest` : "The tallest"} of ${count(towers.length)} buildings.` : `Number ${count(rank)} of ${count(towers.length)} by height.`}`));
   if (project.person) { const [made, touched] = project.dates[folder].map(t => new Date(t * 1000).toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" })); out.push(el("small", `${folder} was created in ${made} and last updated in ${touched}.`)); }
   else if (project.has) {
     out.push(el("small", project.exact ? `Built in ${project.dateAt(b.born)}, changed ${b.changes === 1 ? "once" : count(b.changes) + " times"}. ${ago(b)}.` : `Built around ${project.dateAt(b.born)}. Its size over time:`));
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"), line = document.createElementNS(svg.namespaceURI, "path"), n = project.files.steps, max = Math.max(...b.steps.filter((_, i) => i % 2));
-    let d = `M0 43H${b.steps[0] / n * 300}`;
+    let d = `M0 43H${Math.max(0, b.steps[0]) / n * 300}`;
     for (let i = 0; i < b.steps.length; i += 2) d += `L${(b.steps[i] / n * 300).toFixed(1)} ${(43 - b.steps[i + 1] / max * 40).toFixed(1)}`;
     line.setAttribute("d", d + `H300V44H0Z`); line.setAttribute("fill", b.language[1]);
-    svg.setAttribute("viewBox", "0 0 300 44"); svg.setAttribute("preserveAspectRatio", "none"); svg.setAttribute("role", "img"); svg.setAttribute("aria-label", "Size of the file over time");
+    svg.setAttribute("viewBox", "0 0 300 44"); svg.setAttribute("preserveAspectRatio", "none"); svg.setAttribute("role", "img"); svg.setAttribute("aria-label", `Size of the ${project.thing} over time`);
     svg.append(line); out.push(svg);
   }
-  if (project.key && !Ride.mode) { const a = el("a", "Read it on GitHub"), rest = b.path.split("/"); a.href = `https://github.com/${project.person ? `${project.person}/${rest.shift()}` : project.repo}/blob/HEAD/${rest.map(encodeURIComponent).join("/")}`; a.target = "_blank"; a.rel = "noopener noreferrer"; out.push(a); }
+  if (project.key && !Ride.mode) { const a = el("a", "Read it on GitHub"), rest = b.path.split("/"); a.href = `https://github.com/${project.person ? `${project.person}/${rest.shift()}` : project.repo}/${project.areas ? "tree" : "blob"}/HEAD/${(rest.length > 1 && project.areas && rest.at(-1) === rest.at(-2) ? rest.slice(0, -1) : rest).map(encodeURIComponent).join("/")}`; a.target = "_blank"; a.rel = "noopener noreferrer"; out.push(a); }
   if (chosen) { const x = el("button", "Close"); x.type = "button"; x.onclick = putAway; out.push(x); }
   $("card").replaceChildren(...out);
   $("card").hidden = false; $("card").setAttribute("aria-label", baseName(b.path));
@@ -277,7 +279,7 @@ $("leave").onclick = endRide;
 $("sound").setAttribute("aria-pressed", Sound.on);
 $("sound").onclick = () => { $("sound").setAttribute("aria-pressed", Sound.toggle()); canvas.focus({ preventScroll: true }); };
 addEventListener("keydown", e => { if (e.code === "KeyM" && Ride.mode && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) $("sound").click(); });
-Ride.onHit = b => notice(`You flew into ${baseName(b.path)}. At ${weight(b.size)}, it was hard to miss.`);
+Ride.onHit = b => notice(`You flew into ${baseName(b.path)}. At ${weight(b.real)}, it was hard to miss.`);
 Ride.onBump = (b, v) => notice(`You hopped into ${baseName(b.path)} at ${v.toLocaleString("en")} units a second.`);
 let hud = 0;
 function drawSpeed() {

@@ -66,7 +66,7 @@
   <div class="drop">
     <button type="button" id="toMore" data-panel="more" aria-expanded="false" aria-controls="p-more">More</button>
     <section class="panel" id="p-more" aria-label="More" hidden>
-      <label for="search">Find a file</label>
+      <label for="search">Find a building</label>
       <input id="search" type="search" placeholder="app.js" autocomplete="off" autocapitalize="none" spellcheck="false">
       <div id="found"></div>
       <label for="mode">Color the buildings by</label>
@@ -95,6 +95,7 @@
 </div>
 <dialog id="studio" aria-label="Making the video"><canvas id="screen"></canvas><div><b id="progress"></b><button id="cancel" type="button">Cancel</button></div><p id="told" class="unseen" role="status"></p></dialog>
 
+<script id="linux" type="application/json"><!--build:linux.json--></script>
 <script id="projects" type="application/json"><!--build:projects.json--></script>
 <script id="karambit" type="application/json"><!--build:karambit.json--></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>

@@ -35,7 +35,7 @@ const Studio = (() => {
   function opening(f, t, first, dt, w, h) {
     if (first) { Ride.stop(); City.post.lens = 1; City.camera.fov = 34; City.setHour(16.6); }
     place(City.frame(w / h, .72 - .05 * t, w < h ? .56 : .3, w > h ? .78 : .92));
-    return { title: Studio.title, line: "Every file is a building" };
+    return { title: Studio.title, line: `Every ${f.project.thing} is a building` };
   }
   function growing(f, t, first, dt, w, h) {
     const { project } = f, k = clamp((t - INTRO) / GROW), all = t / (INTRO + GROW + REST), { steps } = project.files, time = -1 + ease(k) * .35 * (steps + 1) + k * .65 * (steps + 1);
@@ -43,14 +43,14 @@ const Studio = (() => {
     City.setHour(6.6 + 9.6 * ease(clamp(all * 1.04)));
     place(City.frame(w / h, .95 - ease(all) * 1.7, .5 - .2 * ease(clamp(all * 1.25)) + (w < h ? .4 : 0), 1.12 - .24 * ease(all)));
     const built = City.buildings.filter(b => b.k > 0).length, total = City.buildings.length;
-    const n = built.toLocaleString("en-US"), files = total === 1 ? "file" : "files";
+    const n = built.toLocaleString("en-US"), files = project.thing + (total === 1 ? "" : "s");
     if (!project.has) return { title: `${n} ${files}`, line: "Every file is a building" }; // no dates: only how it is being built
     return { title: project.dateAt(Math.min(steps, Math.max(0, time))), line: built === total ? `${n} ${files}` : `${n} of today’s ${total.toLocaleString("en-US")} files` };
   }
   function flying(f, t, first, dt) {
     if (first) { City.setTime(f.project.files.steps); City.setHour(16.9); }
     Ride.pose("plane", { ...f.fly(t), look: .85 - 1.15 * ease(clamp(t / FLY)), tilt: .02 }, dt, first);
-    return { title: "Fly over it", line: "Every file is a building. The bigger the file, the taller." };
+    return { title: "Fly over it", line: `Every ${f.project.thing} is a building. The bigger the ${f.project.thing}, the taller.` };
   }
   function walking(f, t, first, dt) {
     City.setHour(19.55 + .25 * t / STROLL);

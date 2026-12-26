@@ -246,6 +246,7 @@ function ride(which) {
   $("action").textContent = Ride.KINDS[which].action;
   const hopping = which === "bhop";
   $("trick").hidden = which !== "plane" && !hopping; $("trick").textContent = hopping ? "Inspect" : "Trick";
+  Sound.wake();
   $("cross").hidden = $("speed").hidden = !hopping;
   document.body.classList.toggle("hopping", hopping);
   if (hopping) {
@@ -262,7 +263,7 @@ function endRide() {
   if (!Ride.mode) return;
   if (document.pointerLockElement) document.exitPointerLock();
   const { x, y, z } = Ride.me;
-  Ride.stop();
+  Ride.stop(); Sound.quiet();
   document.body.classList.remove("riding", "hopping");
   $("ride").hidden = true; $("card").hidden = true;
   nameTown();
@@ -273,6 +274,9 @@ function endRide() {
 }
 document.querySelectorAll("[data-ride]").forEach(b => { b.onclick = () => ride(b.dataset.ride); });
 $("leave").onclick = endRide;
+$("sound").setAttribute("aria-pressed", Sound.on);
+$("sound").onclick = () => { $("sound").setAttribute("aria-pressed", Sound.toggle()); canvas.focus({ preventScroll: true }); };
+addEventListener("keydown", e => { if (e.code === "KeyM" && Ride.mode && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) $("sound").click(); });
 Ride.onHit = b => notice(`You flew into ${baseName(b.path)}. At ${weight(b.size)}, it was hard to miss.`);
 Ride.onBump = (b, v) => notice(`You hopped into ${baseName(b.path)} at ${v.toLocaleString("en")} units a second.`);
 let hud = 0;
@@ -532,7 +536,7 @@ function frame(t) {
   if (raw < 400 && ++seen > 40) { slow += raw > 30 ? 1 : -.6; slow = Math.max(0, slow); if (slow > 40 && lowered < 2) { slow = 0; lowered++; ratio = lowered === 1 ? Math.min(1, ratio) : .75; City.post.samples = lowered === 1 ? 2 : 0; measure(); } }
   if (playing) { const n = project.files.steps; seek(time + dt * n / 12); if (time >= n) setPlaying(false); }
   const sec = still && !Ride.mode ? 0 : t / 1000;
-  if (Ride.mode) drawHud(Ride.update(sec));
+  if (Ride.mode) { drawHud(Ride.update(sec)); Sound.follow(Ride); }
   else {
     if (trip) { const k = Math.min(1, (t - trip.t0) / trip.ms), s = k * k * (3 - 2 * k); camera.position.lerpVectors(trip.p0, trip.p1, s); orbit.target.lerpVectors(trip.q0, trip.q1, s); if (k >= 1) trip = null; }
     City.post.lens = 1;

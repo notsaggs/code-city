@@ -52,6 +52,7 @@ It needs Node and Git, and no packages. The page it makes holds file names, size
 | Drive | Arrows or WASD, Space to brake, Shift to go faster |
 | Walk | WASD, Shift to run, Space to jump. Click to look with the mouse and Escape to let it go |
 | Bhop | Hold Space or use the wheel to hop. In the air let go of W, hold A or D and move the mouse to the same side to gain speed. F to inspect, click to slash, right click to stab. `[` and `]` change the sensitivity |
+| Sound | M, or the button with the speaker |
 
 On a phone there is a joystick on the screen. Escape leaves the city.
 
@@ -82,6 +83,7 @@ npm test
 | `scene.js` | Draws the city, its light, its water and its traffic |
 | `ride.js`, `bhop.js` | Flying, driving, walking and bunnyhopping |
 | `knife.js` | The karambit and its animations, painted with the languages of the project |
+| `sound.js` | The engine, the wind, the sea and the birds, made with oscillators and noise |
 | `movie.js` | The video, the postcard and the poster |
 | `app.js` | The page: the sign, the bar and the panels |
 

@@ -617,7 +617,7 @@ const City = (() => {
     sidewalks(lots, sitting, rnd);
     rooftopNames(famous);
     mapGround(blocks, lots);
-    harbour(rnd);
+    harbour(rnd); gulls(rnd);
 
     // names of the districts
     const known = new Set();
@@ -798,6 +798,59 @@ const City = (() => {
   };
   const districtAt = (x, z) => districts.find(l => x > l.x && x < l.x + l.w && z > l.z && z < l.z + l.d)?.path || "";
 
+  // Gulls: some flocks circle over the city and the beach, and one keeps the plane company
+  const wing = (() => {
+    const g = new THREE.BufferGeometry(), V = [[0, 0, .2], [0, 0, -.17], [.48, .15, .25], [.5, .13, -.12], [1.08, 0, -.2]], T = [0, 2, 3, 0, 3, 1, 2, 4, 3], grey = [1, 1, .86, .74, .12];
+    g.setAttribute("position", new THREE.Float32BufferAttribute(T.flatMap(i => V[i]), 3));
+    g.setAttribute("color", new THREE.Float32BufferAttribute(T.flatMap(i => [grey[i], grey[i], grey[i]]), 3));
+    g.computeVertexNormals();
+    return g;
+  })();
+  let lead = null;
+  function gulls(rnd) {
+    const flocks = [{ n: 9, escort: true }, ...Array.from({ length: 6 }, (_, i) => ({ n: 6 + i % 3 * 2, r: side * (i % 2 ? .24 + rnd() * .16 : .5 + rnd() * .1), y: i % 2 ? tallest * (.55 + rnd() * .3) + 4 : 5 + rnd() * 5, start: i / 6 * 6.28 + rnd(), way: i % 3 ? 1 : -1 }))];
+    const birds = flocks.flatMap((f, k) => Array.from({ length: f.n }, (_, i) => ({ f, i, rank: Math.ceil(i / 2), hand: i % 2 ? 1 : -1, wide: 1.2 + rnd() * 3.4, a: rnd() * 6.28, up: (rnd() - .5) * 2.6, beat: 8 + rnd() * 2.5, id: k * 10 + i, size: .9 + rnd() * .25 })));
+    const paint = { flatShading: true, emissive: "#ffffff", emissiveIntensity: .12 };
+    const bodies = loose(ball, plain("#fbfbf8", paint), birds, null, false), wings = loose(wing, plain("#ffffff", { ...paint, side: THREE.DoubleSide, vertexColors: true }), birds.concat(birds), null, false);
+    const E = new THREE.Euler(0, 0, 0, "YXZ"), B = new THREE.Matrix4(), W = new THREE.Matrix4(), at3 = new THREE.Vector3(), next = new THREE.Vector3();
+    const team = { turn: 0, tight: 0, last: 0, led: null };
+    // they circle around a point that circles around the city
+    const circling = (b, t, out) => {
+      const f = b.f, a = f.start + f.way * t * 2.6 / f.r, c = b.a + f.way * t * 2.9 / b.wide;
+      return out.set(Math.cos(a) * f.r + Math.cos(c) * b.wide, f.y + b.up + Math.sin(t * .35 + b.a) * .8, Math.sin(a) * f.r + Math.sin(c) * b.wide);
+    };
+    moving.push(sec => {
+      const dt = clamp(sec - team.last, 0, .1), night = uLight.value;
+      team.last = sec;
+      if (lead) {
+        if (team.led !== lead) { team.led = lead; team.turn = lead.turn; team.tight = 0; }
+        team.turn += Math.atan2(Math.sin(lead.turn - team.turn), Math.cos(lead.turn - team.turn)) * (1 - Math.exp(-3.2 * dt));
+      } else team.led = null;
+      let hit = false;
+      birds.forEach((b, i) => {
+        let turn, pitch = 0, roll = 0, show = 1;
+        if (b.f.escort) {
+          if (!lead) { bodies.setMatrixAt(i, M.makeScale(0, 0, 0)); wings.setMatrixAt(i, M); wings.setMatrixAt(i + birds.length, M); return; }
+          const open = 1 - team.tight, aside = (1.75 + Math.sin(sec * .37) * .4 + b.rank * .62 * (b.hand > 0 ? 1 : .55)) * b.hand * (.12 + .88 * open) + Math.sin(sec * .9 + b.a) * .18, ahead = 3.1 + Math.sin(sec * .29 + 1) * .9 - b.rank * .95 + Math.sin(sec * .7 + b.a) * .22;
+          turn = team.turn; const s = Math.sin(turn), c = Math.cos(turn);
+          at3.set(lead.x + s * ahead + c * aside, lead.y + .55 + b.up * .3 + Math.sin(sec * 1.1 + b.a) * .14 + team.tight * .8 + Math.sin(lead.pitch || 0) * ahead, lead.z + c * ahead - s * aside);
+          pitch = (lead.pitch || 0) * .7; roll = (lead.roll || 0) * .5;
+          if (solid(at3.x, at3.y, at3.z, .5) >= 0) hit = true;
+        } else {
+          circling(b, sec, at3); circling(b, sec + .12, next);
+          turn = Math.atan2(next.x - at3.x, next.z - at3.z); pitch = (next.y - at3.y) * .8; roll = -b.f.way * .32; show = 1 - night; // at night only the ones that follow the plane fly
+        }
+        const far = at3.distanceTo(camera.position), k = Math.max(b.f.escort ? .36 : .28, Math.min(.95, far * 6.5 / Math.max(1, eye.scale))) * b.size * show; // from far away they are a little bigger, or nobody would see them
+        const work = clamp(.5 + 1.2 * Math.sin(sec * .55 + b.id * 1.3)), flap = .1 + Math.sin(sec * b.beat + b.a) * (.08 + .62 * work);
+        E.set(-pitch, turn, roll); Q.setFromEuler(E);
+        B.compose(at3, Q, S.set(k, k, k));
+        bodies.setMatrixAt(i, W.makeScale(.24, .22, .92).premultiply(B));
+        for (const hand of [0, 1]) { W.makeRotationZ(hand ? -flap : flap); if (hand) W.multiply(M.makeScale(-1, 1, 1)); wings.setMatrixAt(i + hand * birds.length, W.premultiply(B)); }
+      });
+      team.tight += ((hit ? 1 : 0) - team.tight) * (1 - Math.exp(-(hit ? 9 : .8) * dt));
+      bodies.instanceMatrix.needsUpdate = wings.instanceMatrix.needsUpdate = true;
+    });
+  }
   function harbour(rnd) {
     const boats = Array.from({ length: 7 }, (_, i) => ({ r: side * (.68 + rnd() * .5), start: i / 7 * 6.28 + rnd() * .5, speed: (rnd() < .5 ? -1 : 1) * (.9 + rnd() * .8), size: 1 + rnd() * .7, color: ["#ffffff", "#e8553a", "#f3c14b", "#2f6fb0"][i % 4] }));
     const hulls = loose(hull, plain("#fff"), boats, b => b.color), sails = loose(sail, plain("#fbf7ec", { side: THREE.DoubleSide }), boats);
@@ -1073,7 +1126,7 @@ const City = (() => {
     canvas, renderer, scene, camera, post, size, render, prepare, frame, pick, setTime, setHour, paint, aim, ground, solid, around, districtAt, lettering, walk, small, box, ball, round, plain, kit,
     /** Trunks, posts and parked cars around a point: { x, z, r, born, gone, top: height of the roof, only for cars } */
     posts: (x, z) => { const out = [], a = Math.floor(x / 2), b = Math.floor(z / 2); for (let i = a - 1; i <= a + 1; i++) for (let j = b - 1; j <= b + 1; j++) for (const p of posts.get(i + "," + j) || []) if (time >= p.born && time < p.gone) out.push(p); return out; },
-    get cars() { return cars; }, get trees() { return trees; }, set walker(p) { walker = p; }, set apart(d) { apart = d; },
+    get cars() { return cars; }, get trees() { return trees; }, set walker(p) { walker = p; }, /** Whoever the gulls fly with: { x, y, z, turn } */ set lead(p) { lead = p; }, set apart(d) { apart = d; },
     load(files, name, historyDays) { days = historyDays || 1; load(files, name); },
     holdMirror(on, size) { mirrorHeld = on; if (size) water.getRenderTarget().setSize(size, size); },
     /** by(building) returns [group name, colour] */

@@ -111,6 +111,8 @@ fieldset{border:0;margin:0 0 6px;padding:0}
 #stick{position:fixed;left:max(22px,env(safe-area-inset-left));bottom:calc(var(--foot) + 88px);width:128px;height:128px;border-radius:50%;background:#ffffff70;border:3px solid #fff;touch-action:none}
 #stick i{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px;border-radius:50%;background:#fff;border:3px solid var(--sign)}
 #action{position:fixed;right:max(22px,env(safe-area-inset-right));bottom:calc(var(--foot) + 108px);width:88px;height:88px;border-radius:50%;padding:0;touch-action:none;user-select:none;-webkit-user-select:none}
+#sound{position:fixed;right:var(--edgeR);bottom:calc(var(--foot) + 160px);width:46px;height:46px;padding:0;display:grid;place-items:center;border-radius:50%}
+#sound[aria-pressed=true] .mute,#sound[aria-pressed=false] .loud{display:none}
 body.riding #bar,body.riding #districts,body.riding #yours,body.riding #landmark{display:none}
 body.riding #title{font-size:clamp(1.25rem,3vw,1.75rem)}
 #trick{position:fixed;right:max(30px,calc(env(safe-area-inset-right) + 8px));bottom:calc(var(--foot) + 210px);width:72px;height:72px;border-radius:50%;padding:0;touch-action:none;user-select:none;-webkit-user-select:none}
@@ -152,6 +154,7 @@ body.hopping #card,body.hopping.aiming #rideBar{display:none}
  body.riding #card{display:none}
  #rideBar{left:8px;right:8px;bottom:max(8px,env(safe-area-inset-bottom));max-width:none;padding:8px;justify-content:space-between}
  #mini{width:104px;height:104px;right:12px;bottom:auto;top:120px;border-width:3px}
+ #sound{right:124px;bottom:auto;top:120px}
 }
 @media(max-width:760px){#speed{top:52%}#speed b{font-size:2rem}}
 @media(max-width:380px){#rideBar button{padding-inline:8px}#rideBar{gap:6px;flex-wrap:nowrap}}
@@ -170,6 +173,8 @@ body.hopping #card,body.hopping.aiming #rideBar{display:none}
  #rideBar{left:auto;right:var(--edgeR);top:10px;bottom:auto;max-width:none;padding:6px;flex-wrap:nowrap}
  #mini{width:92px;height:92px;right:var(--edgeR);top:78px;bottom:auto;border-width:3px}
  #speed{top:54%}
+ #sound{right:calc(var(--edgeR) + 100px);top:78px;bottom:auto}
+ body.riding #town{max-width:40%}
  #stick{bottom:20px}#action{bottom:20px}#trick{bottom:28px;right:calc(max(22px,env(safe-area-inset-right)) + 102px)}
  body.riding #notice{bottom:20px;max-width:calc(100% - 440px)}
 }

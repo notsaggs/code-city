@@ -4,7 +4,7 @@ if (typeof require !== "undefined" && typeof SKIP === "undefined") Object.assign
 
 const GitHub = (() => {
   const API = "https://api.github.com", CDN = "https://data.jsdelivr.com/v1/packages/gh", STEPS = 160, DAY = 86400;
-  const MOST = 4000, REPOS = 40, DIRECT = 10, MOMENTS = 9, PATIENCE = 30000; // buildings, repositories of a person, how many of them come straight from GitHub, moments of a history, milliseconds for an answer
+  const MOST = 4000, REPOS = 40, DIRECT = 10, MOMENTS = 9, AT_ONCE = 16, WAIT = 25000; // buildings, repositories of a person, how many of them come straight from GitHub, moments of a history, repositories read at the same time, milliseconds until the city opens with what has arrived
   class Trouble extends Error {} // its message is for whoever is looking at the page
   let left = 60; // requests GitHub still allows to this visitor in this hour
 
@@ -16,17 +16,19 @@ const GitHub = (() => {
     return /^[a-z\d][a-z\d-]{0,38}$/i.test(owner) && /^[\w.-]{0,100}$/.test(repo) ? { owner, repo } : null;
   }
 
+  /** The time that is left, in milliseconds. Never more than `most`. */
+  const clock = wait => { const until = Date.now() + wait; return (most = Infinity) => Math.max(0, Math.min(most, until - Date.now())); };
   // fetch with a limit of time that includes reading the answer
-  async function get(url, signal, patience = PATIENCE) {
+  async function get(url, signal, patience = WAIT) {
     const stop = new AbortController(), off = () => stop.abort(), timer = setTimeout(off, patience);
     if (signal?.aborted) off();
     signal?.addEventListener("abort", off);
     try { const r = await fetch(url, { signal: stop.signal }); return { ok: r.ok, status: r.status, headers: r.headers, body: await r.json().catch(e => { if (stop.signal.aborted) throw e; return null; }) }; }
     finally { clearTimeout(timer); signal?.removeEventListener("abort", off); }
   }
-  async function ask(url, signal) {
+  async function ask(url, signal, patience) {
     let r;
-    try { r = await get(url, signal); } catch { throw new Trouble("Can’t reach GitHub. Check your connection and try again."); }
+    try { r = await get(url, signal, patience); } catch { throw new Trouble("Can’t reach GitHub. Check your connection and try again."); }
     const rest = r.headers.get("x-ratelimit-remaining");
     if (rest !== null && r.headers.get("x-ratelimit-resource") !== "search") left = +rest;
     if ((r.status === 403 || r.status === 429) && (rest === "0" || r.headers.get("retry-after"))) {
@@ -38,8 +40,8 @@ const GitHub = (() => {
   }
   const inWords = minutes => minutes === 1 ? "a minute" : minutes + " minutes";
   const isCode = f => f.size > 0 && !SKIP.test(f.path);
-  async function fromGitHub(owner, repo, ref, signal) {
-    const r = await ask(`${API}/repos/${owner}/${repo}/git/trees/${ref}?recursive=1`, signal);
+  async function fromGitHub(owner, repo, ref, signal, patience) {
+    const r = await ask(`${API}/repos/${owner}/${repo}/git/trees/${ref}?recursive=1`, signal, patience);
     if (!r.ok) return { status: r.status };
     const t = r.body;
     return { cut: t.truncated, all: t.tree.length, files: t.tree.filter(f => f.type === "blob").map(f => ({ path: f.path, size: f.size, hash: f.sha })) };
@@ -86,11 +88,11 @@ const GitHub = (() => {
   }
   const biggest = (files, n) => files.length > n ? files.slice().sort((a, b) => b.size - a.size).slice(0, n) : files;
 
-  async function repository(owner, repo, say, signal) {
-    const what = `${owner}/${repo}`;
+  async function repository(owner, repo, say, signal, wait) {
+    const what = `${owner}/${repo}`, rest = clock(wait);
     say(`Reading ${what}…`);
     let now, late = null;
-    try { now = await fromGitHub(owner, repo, "HEAD", signal); } catch (e) { if (!e.limit) throw e; late = e; now = await fromCdn(owner, repo, "HEAD", signal); if (!now.files) throw late; }
+    try { now = await fromGitHub(owner, repo, "HEAD", signal, rest()); } catch (e) { if (!e.limit) throw e; late = e; now = await fromCdn(owner, repo, "HEAD", signal, rest()); if (!now.files) throw late; }
     if (now.status === 404) throw missing(what);
     if (now.status === 409) throw new Trouble(`${what} has no files yet. Try another one.`);
     if (!now.files) throw new Trouble(`GitHub answered with error ${now.status}. Try again in a moment.`);
@@ -101,12 +103,12 @@ const GitHub = (() => {
     if (now.cut) project.note = "GitHub sent only a part of this very large repository, so this is a part of its city.";
     else if (late) project.note = `This city has no history yet: GitHub’s limit for your connection is used up. Try again in ${late.limit}.`;
     project.partial = !!late;
-    if (!late && now.all < 20000) try { await past(project, owner, repo, files, now.all, say, signal); } catch { project.partial = true; } // a city without a history is still a city
+    if (!late && now.all < 20000) try { await past(project, owner, repo, files, now.all, say, signal, rest); } catch { project.partial = true; } // a city without a history is still a city
     return project;
   }
   // The commits have dates but no files, so a few of them are picked along the history and their lists of files compared
-  async function past(project, owner, repo, files, all, say, outer) {
-    const stop = new AbortController(), off = () => stop.abort(), timer = setTimeout(off, 20000), { signal } = stop, commits = `${API}/repos/${owner}/${repo}/commits?per_page=1`;
+  async function past(project, owner, repo, files, all, say, outer, rest) {
+    const stop = new AbortController(), off = () => stop.abort(), timer = setTimeout(off, rest()), { signal } = stop, commits = `${API}/repos/${owner}/${repo}/commits?per_page=1`;
     outer?.addEventListener("abort", off);
     try {
       const r = await ask(commits, signal);
@@ -119,10 +121,12 @@ const GitHub = (() => {
       const date = c => seconds(c.commit.committer.date), first = Math.min(...picked.map(date)), end = date(newest);
       if (!(end - first > DAY)) return;
       let done = 0, tooBig = false;
-      const list = async (c, read) => { const got = await read(owner, repo, c.sha, signal).catch(() => ({})); if (got.status === 403) tooBig = true; if (got.files) say(`Reading its history, ${++done} of ${picked.length}…`); return got.files && { step: (date(c) - first) / (end - first) * STEPS, files: got.files }; };
-      let moments = (await Promise.all(picked.map(c => list(c, fromCdn)))).filter(Boolean);
-      const latest = moments.length ? await fromCdn(owner, repo, newest.sha, signal) : {}; // today's list with the same kind of hash as the others, to recognize what moved
+      const list = async (c, read) => { const got = await read(owner, repo, c.sha, signal, rest(9000)).catch(() => ({})); if (got.status === 403) tooBig = true; if (got.files) say(`Reading its history, ${++done} of ${picked.length}…`); return got.files && { step: (date(c) - first) / (end - first) * STEPS, files: got.files }; };
+      const [latest, ...lists] = await Promise.all([fromCdn(owner, repo, newest.sha, signal, rest(9000)), ...picked.map(c => list(c, fromCdn))]); // today's list with the same kind of hash as the others, to recognize what moved
+      let moments = lists.filter(Boolean);
       if (!moments.length && tooBig && all < 6000 && left > picked.length + 5) moments = (await Promise.all(picked.map(c => list(c, fromGitHub)))).filter(Boolean);
+      const oldest = picked.find(c => date(c) === first);
+      if (moments.length && !moments.some(m => m.step < 1) && left > 2) moments.push(...[await list(oldest, fromGitHub)].filter(Boolean)); // the one that can't be missing
       if (!moments.some(m => m.step < 1)) { project.partial = !tooBig; return; } // without the first commit everything would look younger than it is
       moments.sort((a, b) => a.step - b.step);
       const hash = new Map((latest.files || []).map(f => [f.path, f.hash])), today = latest.files ? files.map(f => ({ ...f, hash: hash.get(f.path) })) : files;
@@ -133,13 +137,14 @@ const GitHub = (() => {
     } finally { clearTimeout(timer); outer?.removeEventListener("abort", off); }
   }
 
-  async function person(owner, say, signal) {
+  async function person(owner, say, signal, wait) {
+    const rest = clock(wait);
     say(`Looking for ${owner}…`);
     let r = null, total = 0, repos = [];
-    try { r = await ask(`${API}/search/repositories?q=user:${owner}&sort=stars&per_page=100`, signal); } catch (e) { if (!e.limit) throw e; }
+    try { r = await ask(`${API}/search/repositories?q=user:${owner}&sort=stars&per_page=100`, signal, rest()); } catch (e) { if (!e.limit) throw e; }
     if (r?.ok) { const found = r.body; repos = found.items; total = found.total_count; }
     if (!repos.length) { // not in the search yet, or it does not exist
-      r = await ask(`${API}/users/${owner}/repos?per_page=100&sort=pushed`, signal);
+      r = await ask(`${API}/users/${owner}/repos?per_page=100&sort=pushed`, signal, rest());
       if (r.status === 404) throw missing(owner);
       if (!r.ok) throw new Trouble(`GitHub answered with error ${r.status}. Try again in a moment.`);
       repos = r.body.filter(x => !x.fork); total = repos.length;
@@ -149,17 +154,19 @@ const GitHub = (() => {
     if (!repos.length) throw new Trouble(`${owner} has no public code yet. For private code, open a folder of your computer.`);
     const login = repos[0].owner.login;
     let done = 0;
+    const spare = () => left > 2, late = got => !got.files && (!got.status || got.status >= 429); // 403 and 404 are too big or empty: there is no use in trying again
     const read = async (x, i) => {
       let got = {};
-      if (left > 2 && (i < DIRECT || x.size > 50000)) got = await fromGitHub(login, x.name, "HEAD", signal).catch(() => ({}));
-      const spare = () => left > 2; // when the copy of the code does not answer, GitHub does, while it allows it
-      if (!got.files) got = await fromCdn(login, x.name, "HEAD", signal, spare() ? 9000 : PATIENCE);
-      if (!got.files && (!got.status || got.status >= 429) && spare()) got = await fromGitHub(login, x.name, "HEAD", signal).catch(() => ({}));
+      if (spare() && (i < DIRECT || x.size > 50000)) got = await fromGitHub(login, x.name, "HEAD", signal, rest(12000)).catch(() => ({}));
+      if (!got.files && rest()) got = await fromCdn(login, x.name, "HEAD", signal, rest(spare() ? 4000 : 10000));
+      if (late(got) && spare() && rest()) got = await fromGitHub(login, x.name, "HEAD", signal, rest()).catch(() => ({})); // when the copy of the code does not answer, GitHub does, while it allows it
       say(`Building ${login}’s city, ${++done} of ${repos.length} repositories…`);
-      return { x, files: (got.files || []).filter(isCode), failed: !got.files && (!got.status || got.status >= 429) }; // 403 and 404 are too big or empty: there is no use in trying again
+      return { x, files: (got.files || []).filter(isCode), failed: late(got) };
     };
+    // a queue, so that one that hangs does not stop the others
     const lots = [];
-    for (let i = 0; i < repos.length; i += 10) lots.push(...await Promise.all(repos.slice(i, i + 10).map((x, k) => read(x, i + k))));
+    let next = 0;
+    await Promise.all(Array.from({ length: AT_ONCE }, async () => { while (next < repos.length) { const i = next++; lots[i] = await read(repos[i], i); } }));
     const full = lots.filter(l => l.files.length), lost = lots.filter(l => l.failed).length;
     if (!full.length) throw new Trouble(lost ? `The repositories of ${login} can’t be read right now. Try again in a few minutes.` : `${login} has no code files to build with. For private code, open a folder of your computer.`);
     // one huge repository should not leave the others without room
@@ -178,7 +185,7 @@ const GitHub = (() => {
 
   /** The project of { owner, repo }, or of all the repositories of a person or organization. say(text) tells how it goes.
       `partial` means that something is missing that may be there later. */
-  const city = ({ owner, repo }, say = () => {}, signal) => repo ? repository(owner, repo, say, signal) : person(owner, say, signal);
+  const city = ({ owner, repo }, say = () => {}, signal, wait = WAIT) => repo ? repository(owner, repo, say, signal, wait) : person(owner, say, signal, wait);
   return { parse, city, trace, Trouble };
 })();
 if (typeof module !== "undefined") module.exports = GitHub;

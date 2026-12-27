@@ -134,6 +134,28 @@ test("when the copy at jsDelivr is down, the repositories that were left come fr
   assert.equal(p.repos, 14); assert.equal(p.partial, false); assert.equal(p.note, "");
 });
 
+test("a repository that hangs does not hold the city back", async () => {
+  const items = Array.from({ length: 30 }, (_, i) => ({ name: "r" + i, size: 5, stargazers_count: 1, created_at: "2020-01-01T00:00:00Z", pushed_at: "2024-01-01T00:00:00Z", owner: { login: "Ana" } }));
+  const real = globalThis.fetch, hang = signal => new Promise((_, no) => signal.addEventListener("abort", () => no(new Error("aborted"))));
+  globalThis.fetch = async (url, { signal }) => /search/.test(url) ? answer({ total_count: 30, items }) : /r(3|12|25)[/@]/.test(url) ? hang(signal) : /jsdelivr/.test(url) ? answer({ files: [{ name: "/a.js", size: 3, hash: "h" }] }) : answer(tree([["a.js", 3]]));
+  const t = Date.now();
+  try {
+    const p = await GitHub.city({ owner: "ana", repo: "" }, () => {}, undefined, 400);
+    assert.ok(Date.now() - t < 900, "it took " + (Date.now() - t)); assert.equal(p.repos, 27); assert.equal(p.partial, true); assert.match(p.note, /^3 repositories could not be read/);
+  } finally { globalThis.fetch = real; }
+});
+
+test("when the copy of the first commit does not answer, it comes from GitHub", async () => {
+  const day = n => new Date(Date.UTC(2016, 0, 1) + n * 864e5).toISOString(), names = Array.from({ length: 12 }, (_, i) => `f${i}.js`);
+  const { result: p, calls } = await online([
+    [/trees\/c101/, () => answer(tree([["f0.js", 40]]))], [/trees\/HEAD/, () => answer(tree(names.map(n => [n, 100])))],
+    [/commits\?per_page=1(?:&page=(\d+))?$/, m => { const page = +(m[1] || 1); return answer([{ sha: "c" + page, commit: { committer: { date: day(3650 - (page - 1) * 36.5) } } }], 200, { link: '<https://x?per_page=1&page=101>; rel="last"' }); }],
+    [/jsdelivr.*@c101\?/, () => { throw new TypeError("aborted"); }], [/jsdelivr/, () => answer({ files: names.map(n => ({ name: "/" + n, size: 100, hash: n })) })]
+  ], () => GitHub.city({ owner: "o", repo: "r" }));
+  assert.equal(p.commits, 101); assert.equal(p.partial, false); assert.equal(calls.filter(u => /trees/.test(u)).length, 2);
+  assert.equal(p.files.find(f => f[0] === "f0.js")[5][0], 0); assert.ok(p.files.find(f => f[0] === "f1.js")[5][0] > 0);
+});
+
 test("errors say what to do and never show GitHub’s own message", async () => {
   const limit = () => answer({ message: "API rate limit exceeded for 1.2.3.4" }, 403, { "x-ratelimit-remaining": "0", "x-ratelimit-reset": String(Date.now() / 1000 + 600) });
   const ask = (routes, what) => online(routes, () => GitHub.city(what)).then(r => r.result);

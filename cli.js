@@ -18,7 +18,8 @@ async function main() {
   if (!project.files.length) throw new Error("No code files found in this repository.");
   const page = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
   const data = JSON.stringify([project]).replace(/</g, "\\u003c");
-  fs.writeFileSync(out, page.replace(/(<script id="projects"[^>]*>)[\s\S]*?(<\/script>)/, (_, a, b) => a + data + b));
+  fs.writeFileSync(out, page.replace(/(<script id="projects"[^>]*>)[\s\S]*?(<\/script>)/, (_, a, b) => a + data + b)
+    .replace(/(<script id="(?:linux|wordpress)"[^>]*>)[\s\S]*?(<\/script>)/g, "$1null$2")); // without the examples
   console.log(`${project.files.length} files, ${project.commits} commits, ${project.people} people.\nOpen ${out}`);
 }
 

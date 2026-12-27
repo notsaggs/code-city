@@ -64,7 +64,7 @@ On a phone there is a joystick on the screen. Escape leaves the city.
 - **Only what you see is drawn.** The city is split into blocks, with simpler models in the distance.
 - **Bunnyhopping with the public settings of Counter-Strike 2**, in steps of 1/64 of a second: `sv_airaccelerate 12`, `sv_air_max_wishspeed 30`, `sv_gravity 800`.
 
-The city shows files that exist today, so the ones deleted along the way don't appear in the past. Between two moments of a repository read from GitHub, the page only knows that a file appeared, so it spreads those dates evenly. Excalidraw, Flask and Express have the exact day. Linux is too big for a building per file, so there every building is a folder. It comes from the file lists of 21 versions, from 0.01 to 7.4, and what happened between two of them is spread evenly.
+The city shows files that exist today, so the ones deleted along the way don't appear in the past. Between two moments of a repository read from GitHub, the page only knows that a file appeared, so it spreads those dates evenly. Excalidraw, Flask and Express have the exact day. WordPress is a photo of its 40 repositories with the most stars, saved with `node save.js WordPress`. Linux is too big for a building per file, so there every building is a folder. It comes from the file lists of 21 versions, from 0.01 to 7.4, and what happened between two of them is spread evenly.
 
 ## Work on the code
 

@@ -7,7 +7,8 @@ const weight = b => b < 1024 ? b + " bytes" : b < 1048576 ? (b / 1024).toLocaleS
 const baseName = p => p.split("/").pop();
 
 /* ---------- projects ---------- */
-const projects = [JSON.parse($("linux").textContent), ...JSON.parse($("projects").textContent)];
+const projects = ["linux", "projects", "wordpress"].flatMap(id => JSON.parse($(id).textContent) || []); // cli.js leaves only the second one
+const keyOf = p => p.person || p.repo || ""; // what it is called on GitHub
 let project = null, current = null, playing = false, time = 160, trip = null, dayGoes = false;
 
 // Projects without a history grow from the center outwards
@@ -30,7 +31,7 @@ function open(p, intro) {
     line: p.person ? `${all} in ${p.repos === 1 ? "one repository" : p.repos + " repositories"} since ${year}`
       : has ? `${p.inside ? some(p.inside, "file") : all} and ${some(p.commits, "commit")} ${p.people ? `by ${some(p.people, "contributor")} ` : ""}since ${year}`
       : `${all}, ${weight(files.reduce((a, f) => a + f.size, 0))}`,
-    key: p.person || p.repo || ""
+    key: keyOf(p)
   };
   endRide(); closePanel(); current = p;
   City.load(files, p.name, days);
@@ -379,7 +380,7 @@ function enter(p, address = "") {
   const f = home(); trip = null; // comes in from a little higher
   camera.position.copy(f.position).multiplyScalar(1.18); travel(f.position, f.target, 2600);
 }
-samples.forEach(p => { const b = el("button", p.name); b.type = "button"; b.onclick = () => enter(p, p.repo); $("samples").append(b); });
+samples.forEach(p => { const b = el("button", p.name); b.type = "button"; b.onclick = () => enter(p, keyOf(p)); $("samples").append(b); });
 $("yours").onclick = () => gate(true);
 $("back").onclick = () => { gate(false); goHome(); canvas.focus({ preventScroll: true }); };
 $("folder").onchange = e => {
@@ -396,9 +397,9 @@ let reading = null; // the request in progress, to cancel it when somebody asks 
 async function fromGitHub(text) {
   const what = GitHub.parse(text);
   if (!what) { say("Type a GitHub name like your-name, or a repository like owner/repo.", true); $("who").focus(); return false; }
-  const key = (what.repo ? `${what.owner}/${what.repo}` : what.owner).toLowerCase(), known = samples.find(p => p.repo?.toLowerCase() === key), mine = ++visit;
+  const key = (what.repo ? `${what.owner}/${what.repo}` : what.owner).toLowerCase(), known = samples.find(p => keyOf(p).toLowerCase() === key), mine = ++visit;
   $("who").value = what.repo ? `${what.owner}/${what.repo}` : what.owner; // a pasted link becomes the short name
-  if (known) { enter(known, known.repo); return true; }
+  if (known) { enter(known, keyOf(known)); return true; }
   reading?.abort(); reading = new AbortController();
   waiting(true);
   let p = kept(key);
@@ -414,7 +415,7 @@ async function fromGitHub(text) {
     return false;
   }
   const before = current;
-  try { say(HINT); enter(p, p.person || p.repo); return true; } catch (e) { // back to the city that was here
+  try { say(HINT); enter(p, keyOf(p)); return true; } catch (e) { // back to the city that was here
     console.warn(e);
     open(before || samples[0], false); gate(true);
     say("Something went wrong while building this city. Try another one.", true);
@@ -442,7 +443,7 @@ async function save(blob, name, thanks) {
 const address = () => site && project.key ? site + "?" + project.key : "";
 // The links to share exist only where the page has an address and the city comes from GitHub
 function offer() {
-  const url = address(), text = project.person ? `My GitHub is a city: ${project.line}. What does yours look like?` : `${project.name} is a city: ${project.line}. What does your code look like?`;
+  const url = address(), text = project.person && project.mine ? `My GitHub is a city: ${project.line}. What does yours look like?` : `${project.name} is a city: ${project.line}. What does your code look like?`;
   $("link").hidden = !url;
   $("toX").href = `https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`;
   $("toLinkedIn").href = `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(url)}`;

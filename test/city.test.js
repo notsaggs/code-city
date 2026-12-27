@@ -48,7 +48,7 @@ test("growth goes from nothing to today's size", () => {
 test("kinds of files", () => {
   assert.equal(languageOf("a/b.tsx")[0], "React");
   assert.equal(languageOf("Makefile")[0], "Other");
-  assert.ok(SKIP.test("node_modules/x/index.js") && SKIP.test("logo.png") && SKIP.test("app.profdata") && SKIP.test("lib/third_party/x.c") && !SKIP.test("src/index.js") && !SKIP.test("src/database.go"));
+  assert.ok(SKIP.test("node_modules/x/index.js") && SKIP.test("logo.png") && SKIP.test("app.profdata") && SKIP.test("tests/wp-cli.phar") && SKIP.test("wp-7.0.tar.zst") && SKIP.test("book.epub") && !SKIP.test("src/pharmacy.js") && SKIP.test("lib/third_party/x.c") && !SKIP.test("src/index.js") && !SKIP.test("src/database.go"));
 });
 
 test("history: births, growth, renames and deleted files", async () => {

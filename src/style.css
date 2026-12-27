@@ -56,12 +56,12 @@ body:not(.gate) #gate{transform:translate(-125%,-50%);visibility:hidden;transiti
 #yours{border-radius:0 0 10px 10px;margin-left:22px;display:block}
 #districts{position:fixed;inset:0;pointer-events:none;overflow:hidden}
 #districts span{position:absolute;left:0;top:0;padding:4px 9px 2px;border-radius:6px;background:#0b6b43e0;font-size:0.875rem;font-weight:600;color:#fff;white-space:nowrap;box-shadow:none;will-change:transform}
-#card{position:fixed;right:var(--edgeR);top:calc(max(16px,env(safe-area-inset-top)) + 56px);width:min(310px,calc(100% - 32px));background:var(--paper);border-radius:12px;padding:14px 16px}
-/* the code and the tip jar, in a corner that nothing else uses */
+#card{position:fixed;right:var(--edgeR);top:max(16px,env(safe-area-inset-top));width:min(310px,calc(100% - 32px));background:var(--paper);border-radius:12px;padding:14px 16px}
+/* the code and the tip jar, only beside the way in */
 #links{position:fixed;right:var(--edgeR);top:max(16px,env(safe-area-inset-top));display:flex;gap:8px}
 #links a{width:46px;height:46px;display:grid;place-items:center;border-radius:8px;border:2px solid var(--ink);background:#fff;color:var(--ink)}
 #links a:hover{background:#e3efe9}
-body.riding #links{display:none}
+body:not(.gate) #links{display:none}
 #card b{display:block;font-size:1.1875rem;line-height:1.2;overflow-wrap:anywhere;padding-right:62px}
 #card small{display:block;font-size:0.875rem;overflow-wrap:anywhere;margin-top:3px}
 #card svg{display:block;width:100%;height:44px;margin-top:10px}
@@ -144,7 +144,7 @@ body.hopping #card,body.hopping.aiming #rideBar{display:none}
  #ask #say{margin-top:10px}#visits{margin:6px 0 0}
  #back{position:static;border-radius:8px;margin:0 0 14px}
  body:not(.gate) #gate{transform:translateY(-130%)}
- body.gate #links{top:auto;bottom:var(--foot)}
+ #links{top:auto;bottom:var(--foot)}
 }
 @media(max-width:760px){
  #town{left:12px;top:max(12px,env(safe-area-inset-top));max-width:calc(100% - 24px)}
@@ -157,7 +157,6 @@ body.hopping #card,body.hopping.aiming #rideBar{display:none}
  #p-more{position:fixed;left:8px;right:8px;top:max(8px,env(safe-area-inset-top));bottom:auto;width:auto;max-height:calc(100dvh - var(--bar,120px) - 40px);z-index:2}
  #card{top:auto;bottom:calc(var(--bar,120px) + 18px);right:12px;left:12px;width:auto;padding:10px 14px}
  #card svg{display:none}
- #links{top:auto;bottom:calc(var(--bar,120px) + 18px);right:12px}#card:not([hidden])+#links{display:none}
  body.riding #card{display:none}
  #rideBar{left:8px;right:8px;bottom:max(8px,env(safe-area-inset-bottom));max-width:none;padding:8px;justify-content:space-between}
  #mini{width:104px;height:104px;right:12px;bottom:auto;top:120px;border-width:3px}
@@ -166,7 +165,9 @@ body.hopping #card,body.hopping.aiming #rideBar{display:none}
 @media(max-width:760px){#speed{top:52%}#speed b{font-size:2rem}}
 @media(max-width:380px){#rideBar button{padding-inline:8px}#rideBar{gap:6px;flex-wrap:nowrap}}
 @media(max-width:350px){#bar,#bar.short{column-gap:6px}#bar .drop>button{padding-inline:5px;font-size:0.875rem}#go{flex:1 1 160px}#go button{padding-inline:1px;font-size:0.875rem;flex:1 1 0;min-width:44px}.plate,.plate input{font-size:1.0625rem}.plate input{flex-basis:108px}}
-@media(max-width:560px) and (max-height:660px){body.gate #links{display:none}}
+/* on a phone they go in the corner of the sign, next to its title */
+@media(max-width:560px){#links{top:calc(max(12px,env(safe-area-inset-top)) + 16px);bottom:auto;right:27px;z-index:3;gap:6px}#links a{width:44px;height:44px}}
+@media(max-width:350px){#links{right:22px;gap:4px}#ask h1{font-size:1.6875rem}}
 /* a phone on its side */
 @media(max-height:500px) and (min-width:560px){
  #gate{left:max(12px,env(safe-area-inset-left));right:auto;top:10px;width:min(470px,56vw);margin:0}
@@ -176,7 +177,7 @@ body.hopping #card,body.hopping.aiming #rideBar{display:none}
  #town{max-width:44%}#town .sign{padding:12px 17px 8px}#title,body.riding #title{font-size:1.25rem}#summary{font-size:0.875rem}#landmark{display:none}
  #bar,#bar.short{flex-wrap:nowrap;padding:8px}#history{flex:1 1 90px}#go{flex:none}#go button{flex:none;min-width:max-content;padding-inline:9px}#key{display:none}
  .panel,#p-more{position:fixed;left:auto;right:var(--edgeR);top:8px;bottom:calc(var(--bar,62px) + 18px);width:min(350px,60vw);max-height:none;z-index:2}
- #links,body.gate #links{top:10px;bottom:auto;right:var(--edgeR)}#card:not([hidden])+#links{display:none}
+ #links{top:10px;bottom:auto}
  #card{top:10px;bottom:auto;left:auto;right:var(--edgeR);width:min(300px,42vw)}#card svg{display:none}
  body.riding #card{display:none}
  #rideBar{left:auto;right:var(--edgeR);top:10px;bottom:auto;max-width:none;padding:6px;flex-wrap:nowrap}
